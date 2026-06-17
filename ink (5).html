@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ink! — Drawing Prompt Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --pink:       #FF5FA3;
+      --purple:     #624F8C;
+      --navy-deep:  #155F8B;
+      --navy-mid:   #0A1C40;
+      --navy-card:  #0D2248;
+      --offwhite:   #F2F2F2;
+      --coral:      #FF5C4D;
+      --glow:       rgba(98, 79, 140, 0.55);
+    }
+
+    body {
+      background: linear-gradient(to bottom, #155F8B 0%, #0A3A5C 40%, #051830 75%, #030F26 100%);
+      font-family: 'Nunito', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      overflow-x: hidden;
+    }
+
+    /* Bubbles */
+    .stars {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .bubble {
+      position: absolute;
+      border-radius: 50%;
+      background: transparent;
+      border: 1.5px solid rgba(242,155,203,0.25);
+      animation: rise var(--d, 8s) ease-in infinite var(--delay, 0s);
+    }
+    .bubble::after {
+      content: '';
+      position: absolute;
+      top: 18%;
+      left: 22%;
+      width: 28%;
+      height: 18%;
+      background: rgba(255,255,255,0.18);
+      border-radius: 50%;
+      transform: rotate(-35deg);
+    }
+    @keyframes rise {
+      0%   { transform: translateY(0px) translateX(0px);    opacity: 0; }
+      10%  { opacity: 1; }
+      90%  { opacity: 0.6; }
+      100% { transform: translateY(-100vh) translateX(var(--drift, 20px)); opacity: 0; }
+    }
+
+    /* Main card */
+    .card {
+      position: relative;
+      z-index: 1;
+      background: var(--navy-mid);
+      border-radius: 28px;
+      border: 1px solid rgba(98,79,140,0.35);
+      padding: 40px 36px 36px;
+      max-width: 480px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 0 80px rgba(98,79,140,0.25);
+    }
+
+    /* Octopus */
+    .octopus-wrap {
+      position: relative;
+      width: 160px;
+      height: 160px;
+      margin: 0 auto 24px;
+    }
+    .octopus-glow {
+      position: absolute;
+      inset: -20px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(98,79,140,0.6) 0%, transparent 70%);
+      animation: pulse-glow 3s ease-in-out infinite;
+    }
+    @keyframes pulse-glow {
+      0%, 100% { transform: scale(1);    opacity: 0.7; }
+      50%       { transform: scale(1.12); opacity: 1; }
+    }
+    .octopus-img {
+      position: relative;
+      width: 160px;
+      height: 160px;
+      object-fit: contain;
+      animation: float 4s ease-in-out infinite;
+      filter: drop-shadow(0 8px 24px rgba(242,155,203,0.3));
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50%       { transform: translateY(-10px); }
+    }
+    .octopus-fallback {
+      position: relative;
+      width: 160px;
+      height: 160px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 90px;
+      animation: float 4s ease-in-out infinite;
+      filter: drop-shadow(0 8px 24px rgba(242,155,203,0.3));
+    }
+
+    /* Wordmark */
+    .wordmark {
+      font-size: 42px;
+      font-weight: 800;
+      color: var(--pink);
+      line-height: 1;
+      margin-bottom: 4px;
+      letter-spacing: -1px;
+    }
+    .wordmark span { color: var(--coral); }
+    .tagline {
+      font-size: 13px;
+      font-weight: 400;
+      color: rgba(242,242,242,0.4);
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 32px;
+    }
+
+    /* Prompt display */
+    .prompt-box {
+      background: var(--navy-card);
+      border-radius: 18px;
+      border: 1px solid rgba(98,79,140,0.3);
+      padding: 28px 24px;
+      min-height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .prompt-label {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(242,242,242,0.25);
+      white-space: nowrap;
+    }
+    .prompt-text {
+      font-size: 22px;
+      font-weight: 300;
+      color: var(--offwhite);
+      line-height: 1.5;
+      padding-top: 12px;
+      transition: opacity 0.3s ease;
+    }
+    .prompt-text.fading { opacity: 0; }
+
+    /* Generate button */
+    .generate-btn {
+      background: var(--coral);
+      color: white;
+      border: none;
+      border-radius: 50px;
+      padding: 16px 40px;
+      font-family: 'Nunito', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      letter-spacing: 0.04em;
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+      box-shadow: 0 4px 24px rgba(255,92,77,0.35);
+      width: 100%;
+      margin-bottom: 20px;
+    }
+    .generate-btn:hover {
+      background: #ff4535;
+      transform: scale(1.03);
+      box-shadow: 0 6px 32px rgba(255,92,77,0.5);
+    }
+    .generate-btn:active {
+      transform: scale(0.97);
+    }
+    .generate-btn.spinning .btn-icon {
+      display: inline-block;
+      animation: spin 0.6s linear infinite;
+    }
+    @keyframes spin {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    /* Octopus bounce on generate */
+    .octopus-bounce {
+      animation: bounce 0.5s cubic-bezier(0.34,1.56,0.64,1) forwards !important;
+    }
+    @keyframes bounce {
+      0%   { transform: translateY(0px) scale(1); }
+      40%  { transform: translateY(-18px) scale(1.08); }
+      70%  { transform: translateY(-6px) scale(0.97); }
+      100% { transform: translateY(0px) scale(1); }
+    }
+
+    /* History */
+    .history-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(242,242,242,0.22);
+      margin-bottom: 10px;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 130px;
+      overflow-y: auto;
+    }
+    .history-list::-webkit-scrollbar { width: 3px; }
+    .history-list::-webkit-scrollbar-thumb { background: rgba(98,79,140,0.4); border-radius: 2px; }
+    .history-item {
+      background: rgba(255,255,255,0.03);
+      border: 0.5px solid rgba(242,242,242,0.07);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 300;
+      color: rgba(242,242,242,0.45);
+      text-align: left;
+      animation: fadeIn 0.4s ease forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+
+  </style>
+</head>
+<body>
+
+  <!-- Starfield -->
+  <div class="stars" id="stars"></div>
+  <!-- Caustic underwater light rays — physics-based refraction -->
+  <div style="position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden;">
+    <svg style="position:absolute; inset:0; width:100%; height:100%;" preserveAspectRatio="none" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <!-- Soft caustic gradient — narrow top, barely wider bottom -->
+        <linearGradient id="caustic1" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stop-color="#a8d8ff" stop-opacity="0.18"/>
+          <stop offset="50%"  stop-color="#a8d8ff" stop-opacity="0.07"/>
+          <stop offset="100%" stop-color="#a8d8ff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="caustic2" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stop-color="#c0e8ff" stop-opacity="0.12"/>
+          <stop offset="50%"  stop-color="#c0e8ff" stop-opacity="0.04"/>
+          <stop offset="100%" stop-color="#c0e8ff" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="caustic3" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stop-color="#a8d8ff" stop-opacity="0.08"/>
+          <stop offset="50%"  stop-color="#a8d8ff" stop-opacity="0.03"/>
+          <stop offset="100%" stop-color="#a8d8ff" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="caustic-blur">
+          <feGaussianBlur stdDeviation="1.2"/>
+        </filter>
+      </defs>
+
+      <!-- Ray 1 — center, 32deg refracted, subtle widen -->
+      <polygon points="49,0 51,0 57,100 43,100" fill="url(#caustic1)" filter="url(#caustic-blur)">
+        <animateTransform attributeName="transform" type="translate" values="0,0;1.5,0;0,0;-1.5,0;0,0" dur="7s" repeatCount="indefinite"/>
+      </polygon>
+
+      <!-- Ray 2 — slightly left, angled -->
+      <polygon points="38,0 41,0 44,100 28,100" fill="url(#caustic2)" filter="url(#caustic-blur)">
+        <animateTransform attributeName="transform" type="translate" values="0,0;-1,0;0.5,0;1,0;0,0" dur="9s" repeatCount="indefinite"/>
+      </polygon>
+
+      <!-- Ray 3 — slightly right, angled -->
+      <polygon points="59,0 62,0 74,100 56,100" fill="url(#caustic2)" filter="url(#caustic-blur)">
+        <animateTransform attributeName="transform" type="translate" values="0,0;1,0;-0.5,0;-1,0;0,0" dur="11s" repeatCount="indefinite"/>
+      </polygon>
+
+      <!-- Ray 4 — far left, very subtle -->
+      <polygon points="25,0 27,0 26,100 10,100" fill="url(#caustic3)" filter="url(#caustic-blur)">
+        <animateTransform attributeName="transform" type="translate" values="0,0;-0.8,0;0.4,0;0.8,0;0,0" dur="13s" repeatCount="indefinite"/>
+      </polygon>
+
+      <!-- Ray 5 — far right, very subtle -->
+      <polygon points="73,0 75,0 90,100 74,100" fill="url(#caustic3)" filter="url(#caustic-blur)">
+        <animateTransform attributeName="transform" type="translate" values="0,0;0.8,0;-0.4,0;-0.8,0;0,0" dur="15s" repeatCount="indefinite"/>
+      </polygon>
+
+      <!-- Caustic shimmer bands — the wavy pool-floor effect -->
+      <g filter="url(#caustic-blur)">
+        <ellipse cx="50" cy="35" rx="18" ry="2" fill="#c0e8ff" opacity="0.06">
+          <animate attributeName="rx" values="18;22;16;20;18" dur="5s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.06;0.1;0.04;0.08;0.06" dur="5s" repeatCount="indefinite"/>
+          <animateTransform attributeName="transform" type="translate" values="0,0;2,1;-1,2;1,-1;0,0" dur="5s" repeatCount="indefinite"/>
+        </ellipse>
+        <ellipse cx="35" cy="55" rx="12" ry="1.5" fill="#c0e8ff" opacity="0.05">
+          <animate attributeName="rx" values="12;15;10;13;12" dur="7s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.05;0.08;0.03;0.06;0.05" dur="7s" repeatCount="indefinite"/>
+          <animateTransform attributeName="transform" type="translate" values="0,0;-2,1;1,2;-1,-1;0,0" dur="7s" repeatCount="indefinite"/>
+        </ellipse>
+        <ellipse cx="65" cy="70" rx="14" ry="1.5" fill="#c0e8ff" opacity="0.04">
+          <animate attributeName="rx" values="14;17;11;15;14" dur="9s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0.04;0.07;0.02;0.05;0.04" dur="9s" repeatCount="indefinite"/>
+          <animateTransform attributeName="transform" type="translate" values="0,0;1,-1;-2,1;2,0;0,0" dur="9s" repeatCount="indefinite"/>
+        </ellipse>
+      </g>
+    </svg>
+  </div>
+
+
+  <!-- Main card -->
+  <div class="card">
+    <div class="octopus-wrap">
+      <div class="octopus-glow"></div>
+      <img class="octopus-img" id="octo" src="https://ink-sketch-app.s3.us-east-2.amazonaws.com/new-mascot-transparent.png" alt="Ink! mascot" />
+    </div>
+
+    <div class="wordmark">Ink<span>!</span></div>
+    <div class="tagline">Drawing prompt generator</div>
+
+    <div class="prompt-box">
+      <div class="prompt-label">Your prompt</div>
+      <div class="prompt-text" id="prompt-text">Tap the button to get your first drawing prompt!</div>
+    </div>
+
+    <button class="generate-btn" id="gen-btn" onclick="generatePrompt()">
+      <span class="btn-icon">✦</span> New Prompt
+    </button>
+
+    <div id="history-wrap" style="display:none;">
+      <div class="history-label">Recent prompts</div>
+      <div class="history-list" id="history-list"></div>
+    </div>
+  </div>
+
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+
+  <script>
+    // Kid-friendly word bank — Grade 2-3 reading level, concrete and drawable
+    const ANIMALS = [
+      "penguin","giraffe","crab","octopus","flamingo","sloth","hedgehog","sea turtle",
+      "elephant","frog","bunny","duck","lion","monkey","dog","cat","fish","bear",
+      "sheep","pig","horse","cow","chicken","parrot","hamster","owl","deer","fox",
+      "zebra","koala","panda","seal","dolphin","snail","butterfly","ladybug","bee",
+      "lobster","starfish","jellyfish","gorilla","kangaroo","cheetah","hippo","rhino",
+      "camel","peacock","toucan","skunk","raccoon","beaver","otter","walrus","moose"
+    ];
+    const ACTIONS = [
+      "eating ice cream","riding a bike","jumping in puddles","blowing bubbles",
+      "playing drums","flying a kite","eating a pizza","chasing butterflies",
+      "building a snowman","reading a book","painting a picture","playing soccer",
+      "eating spaghetti","blowing out birthday candles","swimming","bouncing on a trampoline",
+      "picking flowers","playing with a yo-yo","eating a giant sandwich","catching snowflakes",
+      "playing in the mud","blowing up a balloon","skipping rope","eating a lollipop",
+      "playing in leaves","sliding down a slide","eating a cupcake","fishing",
+      "playing in the snow","digging a hole","eating carrots","chasing a ball",
+      "spinning in circles","playing with bubbles","eating a watermelon","flying a paper plane",
+      "wearing a cape","playing in a sprinkler","eating popcorn","doing a cartwheel",
+      "wearing a party hat","jumping on a bed","eating a giant cookie","hula hooping",
+      "playing with a puppy","eating an apple","wearing boots in rain","dancing",
+      "eating noodles","playing in the sandbox"
+    ];
+    const SETTINGS = [
+      "on the moon","under the sea","in a treehouse","at the playground",
+      "in a garden","at the beach","in the snow","at a birthday party",
+      "in a bathtub","at the zoo","in a bakery","on a rainbow",
+      "in a forest","at a picnic","on a cloud","in a toy store",
+      "at a farm","in a cave","on a boat","in a swimming pool",
+      "at a circus","in a pumpkin patch","on a train","at a campfire",
+      "in a candy shop","on a swing","at a car wash","in a greenhouse",
+      "on a slide","at a pond","in a muddy field","on a trampoline",
+      "at a pet shop","in the rain","on a raft","at a flower shop",
+      "in a giant shoe","on a magic carpet","at a lemonade stand","in a igloo",
+      "on a skateboard ramp","at a apple orchard","in a balloon","on a surfboard",
+      "at a puppet show","in a sandcastle","on a pogo stick","at a yarn shop",
+      "in a fish tank","on a merry-go-round"
+    ];
+
+    const history = [];
+    const recentAnimals  = [];
+    const recentActions  = [];
+    const recentSettings = [];
+    const AVOID = 8; // how many recent picks to avoid repeating
+
+    function pick(arr, recentList) {
+      const available = arr.filter(item => !recentList.includes(item));
+      const pool = available.length > 0 ? available : arr;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      recentList.push(chosen);
+      if (recentList.length > AVOID) recentList.shift();
+      return chosen;
+    }
+
+    function generatePrompt() {
+      const btn = document.getElementById('gen-btn');
+      const promptEl = document.getElementById('prompt-text');
+      const octo = document.getElementById('octo');
+
+      btn.classList.add('spinning');
+      promptEl.classList.add('fading');
+      octo.classList.remove('octopus-bounce');
+      void octo.offsetWidth;
+      octo.classList.add('octopus-bounce');
+
+      setTimeout(() => {
+        const animal  = pick(ANIMALS,  recentAnimals);
+        const action  = pick(ACTIONS,  recentActions);
+        const setting = pick(SETTINGS, recentSettings);
+        const prompt  = `A ${animal} ${action} ${setting}.`;
+
+        if (promptEl.textContent !== 'Tap the button to get your first drawing prompt!') {
+          history.unshift(promptEl.textContent);
+          if (history.length > 5) history.pop();
+          updateHistory();
+        }
+
+        promptEl.textContent = prompt;
+        promptEl.classList.remove('fading');
+        btn.classList.remove('spinning');
+      }, 350);
+    }
+
+    function updateHistory() {
+      const wrap = document.getElementById('history-wrap');
+      const list = document.getElementById('history-list');
+      if (history.length === 0) { wrap.style.display = 'none'; return; }
+      wrap.style.display = 'block';
+      list.innerHTML = history.map(h => `<div class="history-item">${h}</div>`).join('');
+    }
+
+    // Generate bubbles
+    const starsEl = document.getElementById('stars');
+    for (let i = 0; i < 25; i++) {
+      const el = document.createElement('div');
+      el.className = 'bubble';
+      const size = 24 + Math.random() * 84;
+      const drift = (Math.random() - 0.5) * 80;
+      el.style.cssText = `
+        left: ${Math.random() * 100}%;
+        top: ${60 + Math.random() * 50}%;
+        width: ${size}px;
+        height: ${size}px;
+        --d: ${6 + Math.random() * 10}s;
+        --delay: ${Math.random() * 8}s;
+        --drift: ${drift}px;
+      `;
+      starsEl.appendChild(el);
+    }
+  </script>
+
+</body>
+</html>
